@@ -74,11 +74,11 @@ export function apply(ctx: Context, config: Config): void {
   ctx.on('agent/request-prepared', async ({ agent, turn, step, request, inspection, signal }, next) => {
     if (!settings.providers.includes(request.provider)) return next()
     if (!inspection)
-      throw new LlmError('This route requires native request counting', 'NINFER_COUNT_UNAVAILABLE')
+      throw LlmError.fromFailure({ message: 'This route requires native request counting', code: 'NINFER_COUNT_UNAVAILABLE' })
     const events = eventsForStep(agent, turn, step)
     const attempts = events.filter((e) => e.type === 'assistant/attempt').length
     if (attempts >= settings.maxTotalAttempts)
-      throw new LlmError('Model attempt budget exhausted', 'GENERATION_RECOVERY_EXHAUSTED')
+      throw LlmError.fromFailure({ message: 'Model attempt budget exhausted', code: 'GENERATION_RECOVERY_EXHAUSTED' })
     const reserve = inspection.thinkingTokens + inspection.thinkingClosureTokens + inspection.contentReserve
     const required = Math.min(reserve, inspection.hardOutputCap ?? Infinity)
     const threshold = Math.min(
@@ -108,10 +108,7 @@ export function apply(ctx: Context, config: Config): void {
     }
     const compaction = ctx.get('agentPresets')?.serviceFor(agent, 'compaction') ?? agent.ctx.get('compaction')
     if (!compaction)
-      throw new LlmError(
-        'This agent requires a compaction provider for native context admission',
-        'NINFER_COMPACTION_UNAVAILABLE',
-      )
+      throw LlmError.fromFailure({ message: 'This agent requires a compaction provider for native context admission', code: 'NINFER_COMPACTION_UNAVAILABLE' })
     try {
       await compaction.compactIfNeeded(agent, 'context-overflow', signal)
     } catch (error) {
