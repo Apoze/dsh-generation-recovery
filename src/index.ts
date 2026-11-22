@@ -81,11 +81,9 @@ export function apply(ctx: Context, config: Config): void {
       throw LlmError.fromFailure({ message: 'Model attempt budget exhausted', code: 'GENERATION_RECOVERY_EXHAUSTED' })
     const reserve = inspection.thinkingTokens + inspection.thinkingClosureTokens + inspection.contentReserve
     const required = Math.min(reserve, inspection.hardOutputCap ?? Infinity)
-    const threshold = Math.min(
-      inspection.compactionThreshold * inspection.contextWindow,
-      inspection.contextWindow - required - inspection.safetyMargin,
-    )
-    if (inspection.inputTokens < threshold && inspection.maxOutputTokens > 0) return next()
+    const belowThreshold = inspection.inputTokens < inspection.compactionThreshold * inspection.contextWindow
+    const available = inspection.contextWindow - inspection.inputTokens - inspection.safetyMargin
+    if (belowThreshold && available >= required && inspection.maxOutputTokens > 0) return next()
     const before = agent.session.surface.replaceGeneration
     const counts = events.filter((e) => e.type === 'llm/request-inspected')
     const previous = counts.at(-2)
